@@ -112,7 +112,18 @@
         </div>
     </div>
 
-    <div id="frequencia" class="tab-content" style="display:none"><div class="card"><h3>Chamada</h3><div class="grid-form"><div class="input-group"><label>Turma</label><select id="selTurmaChamada" onchange="renderChamada()"></select></div><div class="input-group"><label>Data</label><input type="date" id="dataChamada" onchange="renderChamada()"></div></div><div id="containerChamada"></div><button class="btn-add edit-ui" style="margin-top:25px;" onclick="salvarChamada()">Salvar Frequência</button></div></div>
+    <div id="frequencia" class="tab-content" style="display:none">
+        <div class="card">
+            <h3>Chamada</h3>
+            <div class="grid-form">
+                <div class="input-group"><label>Turma</label><select id="selTurmaChamada" onchange="renderChamada()"></select></div>
+                <div class="input-group"><label>Data</label><input type="date" id="dataChamada" onchange="renderChamada()"></div>
+            </div>
+            <div id="containerChamada" style="margin-top:20px;"></div>
+            <button class="btn-add edit-ui" style="margin-top:25px;" onclick="salvarChamada()">Salvar Frequência</button>
+        </div>
+    </div>
+
     <div id="diario" class="tab-content" style="display:none"><div class="card"><h3>Diário</h3><div class="grid-form edit-ui"><div class="input-group"><label>Aluno</label><select id="selAlunoDiario"></select></div><div class="input-group"><label>Data</label><input type="date" id="dataDiario"></div></div><textarea id="textoDiario" rows="5" class="edit-ui" style="width:100%; margin-top:15px;"></textarea><button class="btn-add edit-ui" style="margin-top:20px" onclick="addDiario()">Salvar Registro</button></div></div>
     <div id="notas" class="tab-content" style="display:none"><div class="card"><h3>Notas</h3><div class="grid-form edit-ui"><div class="input-group"><label>Aluno</label><select id="selAlunoNota"></select></div><div class="input-group"><label>Módulo</label><input type="text" id="nomeModulo"></div><div class="input-group"><label>Nota</label><input type="number" id="valorNota" step="0.1"></div><button class="btn-add" onclick="addNota()">Lançar Nota</button></div></div></div>
     <div id="relatorio" class="tab-content" style="display:none"><div class="card"><h3>Relatório</h3><select id="selBuscaRelatorio" onchange="gerarRelatorio()"></select><div id="areaRelatorio" style="margin-top:30px;"></div></div></div>
@@ -204,19 +215,36 @@
         const t = document.getElementById('selTurmaChamada').value, d = document.getElementById('dataChamada').value;
         if(!t || !d) return;
         const alus = db.alunos.filter(a => a.turma === t);
-        let h = '<table>';
+        let h = '<div class="table-container"><table><thead><tr><th>Aluno</th><th>Presente</th></tr></thead><tbody>';
         alus.forEach(a => {
             const r = db.chamada.find(c => c.alunoId == a.id && c.data === d);
             h += `<tr><td>${a.nome}</td><td><input type="checkbox" class="chk-ch" data-id="${a.id}" ${(!r || r.presente) ? 'checked' : ''}></td></tr>`;
         });
-        document.getElementById('containerChamada').innerHTML = h + '</table>';
+        document.getElementById('containerChamada').innerHTML = h + '</tbody></table></div>';
     }
+
     function salvarChamada() {
-        const t = document.getElementById('selTurmaChamada').value, d = document.getElementById('dataChamada').value;
+        const t = document.getElementById('selTurmaChamada').value;
+        const d = document.getElementById('dataChamada').value;
         const chks = document.querySelectorAll('.chk-ch');
-        db.chamada = db.chamada.filter(c => !(c.alunoId == c.dataset.id && c.data === d));
-        chks.forEach(c => db.chamada.push({ alunoId: c.dataset.id, turma: t, data: d, presente: c.checked }));
-        salvarDB(); alert("Salvo!");
+        
+        if(!t || !d) return alert("Selecione a turma e a data!");
+
+        // Remove registros antigos da mesma turma e data para evitar duplicados
+        db.chamada = db.chamada.filter(c => !(c.turma === t && c.data === d));
+
+        // Adiciona os novos registros
+        chks.forEach(c => {
+            db.chamada.push({ 
+                alunoId: c.getAttribute('data-id'), 
+                turma: t, 
+                data: d, 
+                presente: c.checked 
+            });
+        });
+
+        salvarDB(); 
+        alert("Frequência salva com sucesso!");
     }
 
     function addDiario() {
@@ -236,7 +264,6 @@
         const nts = db.notas.filter(n => n.idAluno == id);
         const dros = db.diario.filter(d => d.idAluno == id);
         
-        // --- NOVA SEÇÃO DE FREQUÊNCIA ---
         const chs = db.chamada.filter(c => c.alunoId == id);
         const total = chs.length;
         const pres = chs.filter(c => c.presente).length;
@@ -284,6 +311,7 @@
     function atualizarSelects() {
         ['selTurmaAluno', 'selTurmaChamada', 'selAlunoDiario', 'selAlunoNota', 'selBuscaRelatorio'].forEach(id => {
             const el = document.getElementById(id);
+            if(!el) return;
             const val = el.value;
             el.innerHTML = '<option value="">Selecione...</option>';
             if(id.includes('Turma')) db.turmas.forEach(t => el.innerHTML += `<option value="${t}">${t}</option>`);
