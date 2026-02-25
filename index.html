@@ -163,15 +163,15 @@
 </div>
 
 <script>
-    // --- CONFIGURAÇÃO FIREBASE (Dados da sua imagem) ---
+    // --- CONFIGURAÇÃO CORRIGIDA (Baseada na sua imagem do Firebase) ---
     const firebaseConfig = {
-        apiKey: "AIzaSyAsX5-o6U0m0D8W6rR0Mv4-xS6W7-yP9M",
+        apiKey: "AIzaSyAsX5-o6U0m0D8W6rR0Mv4-xS6W7-yP9M", // Verifique se esta key mudou no painel
         authDomain: "idep-bela-vista.firebaseapp.com",
         databaseURL: "https://idep-bela-vista-default-rtdb.firebaseio.com",
         projectId: "idep-bela-vista",
         storageBucket: "idep-bela-vista.appspot.com",
-        messagingSenderId: "531802901934",
-        appId: "1:531802901934:web:da6883a48e8979be7271b7"
+        messagingSenderId: "578028098340", // Corrigido conforme imagem
+        appId: "1:578028098340:web:c569784f4d87d8e79e19b1" // Corrigido conforme imagem
     };
 
     firebase.initializeApp(firebaseConfig);
@@ -179,8 +179,9 @@
 
     let db = { turmas: [], alunos: [], diario: [], notas: [], chamada: [] };
 
-    // Sincronização em tempo real
+    // Sincronização em tempo real - Esconde o 'loading' assim que recebe os dados
     dbRef.on('value', (snapshot) => {
+        document.getElementById('loading').style.display = 'none';
         const data = snapshot.val();
         if (data) {
             db = {
@@ -196,7 +197,7 @@
         }
     });
 
-    // Funções de Login e Acesso
+    // Funções de Login
     const PASSWORDS = { 'professor': 'belavista', 'supervisor': 'bela vista' };
     const permissions = {
         'professor': ['config', 'alunos', 'frequencia', 'diario', 'notas', 'relatorio'],
@@ -216,10 +217,7 @@
         applyAccess(role);
     }
 
-    function logout() {
-        localStorage.removeItem('current_user_role');
-        location.reload();
-    }
+    function logout() { localStorage.removeItem('current_user_role'); location.reload(); }
 
     function applyAccess(role) {
         document.getElementById('login-screen').style.display = 'none';
@@ -227,28 +225,27 @@
         document.getElementById('logout-btn').style.display = 'block';
         document.getElementById('user-badge').style.display = 'inline-block';
         document.getElementById('user-badge').innerText = `ACESSO: ${role.toUpperCase()}`;
-
         const allowed = permissions[role];
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.style.display = allowed.includes(btn.id.replace('btn-', '')) ? 'block' : 'none';
         });
-
         if (role === 'pais') {
             document.querySelectorAll('.edit-ui').forEach(el => el.style.display = 'none');
             openTab('relatorio');
-        } else {
-            openTab(allowed[0]);
-        }
+        } else { openTab(allowed[0]); }
     }
 
-    // Funções de Persistência
     function salvarDB() {
         document.getElementById('loading').style.display = 'flex';
         dbRef.set(db).then(() => {
             document.getElementById('loading').style.display = 'none';
-        }).catch(e => alert("Erro ao salvar: " + e));
+        }).catch(e => {
+            document.getElementById('loading').style.display = 'none';
+            alert("Erro de Permissão: Verifique as REGRAS no console do Firebase!");
+        });
     }
 
+    // Outras funções permanecem iguais...
     function openTab(id) {
         document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -256,12 +253,7 @@
         document.getElementById('btn-' + id).classList.add('active');
     }
 
-    // Lógica de Negócio
-    function addTurma() {
-        const nome = document.getElementById('novoNomeTurma').value;
-        if(nome) { db.turmas.push(nome); document.getElementById('novoNomeTurma').value = ''; salvarDB(); }
-    }
-
+    function addTurma() { const n = document.getElementById('novoNomeTurma').value; if(n) { db.turmas.push(n); document.getElementById('novoNomeTurma').value = ''; salvarDB(); } }
     function renderTurmas() {
         const role = localStorage.getItem('current_user_role');
         document.getElementById('listaTurmasAtivas').innerHTML = db.turmas.map(t => `
@@ -269,27 +261,22 @@
                 ${t} ${role === 'professor' ? `<button onclick="removerTurma('${t}')" style="color:var(--accent); background:none; border:none; cursor:pointer; font-size:20px">&times;</button>` : ''}
             </div>`).join('');
     }
-
-    function removerTurma(nome) { if(confirm('Excluir?')) { db.turmas = db.turmas.filter(t => t !== nome); salvarDB(); } }
-
+    function removerTurma(n) { if(confirm('Excluir?')) { db.turmas = db.turmas.filter(t => t !== n); salvarDB(); } }
     function addAluno() {
-        const nome = document.getElementById('nomeAluno').value, turma = document.getElementById('selTurmaAluno').value, tipo = document.getElementById('tipoAluno').value;
-        if(nome && turma) { db.alunos.push({ id: Date.now(), nome, turma, tipo }); document.getElementById('nomeAluno').value = ''; salvarDB(); }
+        const n = document.getElementById('nomeAluno').value, t = document.getElementById('selTurmaAluno').value, p = document.getElementById('tipoAluno').value;
+        if(n && t) { db.alunos.push({ id: Date.now(), nome: n, turma: t, tipo: p }); document.getElementById('nomeAluno').value = ''; salvarDB(); }
     }
-
     function renderAlunos() {
         const role = localStorage.getItem('current_user_role');
         document.getElementById('corpoAlunos').innerHTML = db.alunos.map(a => `
             <tr><td><strong>${a.nome}</strong></td><td>${a.turma}</td><td><span class="tag ${a.tipo === 'Inclusão' ? 'tag-inc' : 'tag-reg'}">${a.tipo}</span></td>
             <td>${role !== 'pais' ? `<button onclick="removerAluno(${a.id})" style="color:var(--accent); background:none; border:none; cursor:pointer">Excluir</button>` : '-'}</td></tr>`).join('');
     }
-
     function removerAluno(id) { if(confirm('Excluir aluno?')) { db.alunos = db.alunos.filter(a => a.id !== id); salvarDB(); } }
-
     function renderChamada() {
         const t = document.getElementById('selTurmaChamada').value, d = document.getElementById('dataChamada').value, cont = document.getElementById('containerChamada');
         if(!t || !d) return;
-        const alunos = db.alunos.filter(a => a.turma === t), cham = db.chamada.filter(c => c.alunoId == a.id && c.data === d);
+        const alunos = db.alunos.filter(a => a.turma === t);
         let html = '<div class="table-container"><table><thead><tr><th>Aluno</th><th style="text-align:center">Presença</th></tr></thead><tbody>';
         alunos.forEach(a => {
             const r = db.chamada.find(c => c.alunoId == a.id && c.data === d && c.turma === t);
@@ -297,7 +284,6 @@
         });
         cont.innerHTML = html + '</tbody></table></div>';
     }
-
     function salvarChamada() {
         const t = document.getElementById('selTurmaChamada').value, d = document.getElementById('dataChamada').value, chks = document.querySelectorAll('.chk-ch');
         if(!d) return alert("Selecione a data");
@@ -305,17 +291,14 @@
         chks.forEach(c => db.chamada.push({ alunoId: c.dataset.id, turma: t, data: d, presente: c.checked }));
         salvarDB();
     }
-
     function addDiario() {
         const i = document.getElementById('selAlunoDiario').value, d = document.getElementById('dataDiario').value, o = document.getElementById('textoDiario').value;
         if(i && d && o) { db.diario.push({ idAluno: i, data: d, obs: o }); document.getElementById('textoDiario').value = ''; salvarDB(); }
     }
-
     function addNota() {
         const i = document.getElementById('selAlunoNota').value, m = document.getElementById('nomeModulo').value, n = document.getElementById('valorNota').value;
         if(i && m && n) { db.notas.push({ idAluno: i, modulo: m, nota: n }); document.getElementById('nomeModulo').value = ''; document.getElementById('valorNota').value = ''; salvarDB(); }
     }
-
     function gerarRelatorio() {
         const id = document.getElementById('selBuscaRelatorio').value, area = document.getElementById('areaRelatorio');
         if(!id) { area.style.display='none'; return; }
@@ -334,7 +317,6 @@
                 </div>
             </div>`;
     }
-
     function atualizarSelects() {
         ['selTurmaAluno', 'selTurmaChamada', 'selAlunoDiario', 'selAlunoNota', 'selBuscaRelatorio'].forEach(id => {
             const el = document.getElementById(id); if(!el) return;
@@ -345,13 +327,11 @@
             el.value = val;
         });
     }
-
     window.onload = () => {
         const savedRole = localStorage.getItem('current_user_role');
         if (savedRole) applyAccess(savedRole);
         togglePasswordField();
     };
 </script>
-
 </body>
 </html>
